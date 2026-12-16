@@ -1,6 +1,6 @@
 # Gear2_kernel
 
-Modified kernel 3.4.39 based on Biktorgj's kernel
+Modified kernel 3.4.39 based on [Biktorgj's kernel](https://github.com/Biktorgj/Android_b2_Kernel/)
 
 ## What has been done
 
