@@ -185,6 +185,9 @@ static void __init universal3250_machine_init(void)
 	exynos3_universal3250_media_init();
 	exynos3_universal3250_camera_init();
 	exynos3_b2_thermistor_init();
+#ifdef CONFIG_WIFI_CONTROL_FUNC
+	brcm_wlan_init();
+#endif
 	platform_add_devices(universal3250_devices, ARRAY_SIZE(universal3250_devices));
 }
 

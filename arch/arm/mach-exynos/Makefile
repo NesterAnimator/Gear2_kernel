@@ -287,6 +287,7 @@ else ifeq ($(CONFIG_MACH_B2),y)
 obj-$(CONFIG_SAMSUNG_MUIC)    += sec-switch.o
 obj-$(CONFIG_MUIC_MAX14577)	  += sec-switch-b2.o
 obj-$(CONFIG_MACH_B2)	+= board-universal3250-battery.o
+obj-$(CONFIG_WIFI_CONTROL_FUNC)	+= board-b2-wlan.o
 else
 obj-$(CONFIG_SAMSUNG_MUIC)    += board-universal5260-mfd.o
 obj-$(CONFIG_SAMSUNG_MUIC)    += sec-switch.o

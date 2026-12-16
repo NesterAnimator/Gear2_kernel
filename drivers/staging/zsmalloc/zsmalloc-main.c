@@ -14,6 +14,15 @@
 #define DEBUG
 #endif
 
+#ifdef CONFIG_ARM
+#include <asm/tlbflush.h>
+#ifndef set_pte
+#define set_pte(pteptr, pteval) set_pte_ext(pteptr, pteval, 0)
+#endif
+#ifndef __flush_tlb_one
+#define __flush_tlb_one(addr) flush_tlb_kernel_page(addr)
+#endif
+#endif
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/bitops.h>

@@ -305,48 +305,83 @@ void s6e63j0x03_alpm_control(struct mipi_dsim_device *dsim, bool state)
 	}
 }
 
+static const unsigned char * const gamma_tables[] = {
+        GAMMA_10,
+        GAMMA_30,
+        GAMMA_60,
+        GAMMA_90,
+        GAMMA_120,
+        GAMMA_150,
+        GAMMA_200,
+        GAMMA_240,
+        GAMMA_300,
+};
+#define NUM_GAMMA_TABLES (ARRAY_SIZE(gamma_tables))
+
+static void build_interpolated_gamma(int brightness, unsigned char *out)
+{
+        int clamped = brightness;
+        int scaled, idx, rem, i;
+        const unsigned char *g0;
+        const unsigned char *g1;
+
+        if (clamped < 0)
+                clamped = 0;
+        else if (clamped > 255)
+                clamped = 255;
+
+        scaled = clamped * (NUM_GAMMA_TABLES - 1);
+        idx = scaled / 255;
+        rem = scaled % 255;
+
+        if (idx >= NUM_GAMMA_TABLES - 1) {
+                memcpy(out, gamma_tables[NUM_GAMMA_TABLES - 1], ARRAY_SIZE(GAMMA_300));
+                return;
+        }
+
+        g0 = gamma_tables[idx];
+        g1 = gamma_tables[idx + 1];
+
+        out[0] = MCS_MTP_SET3;
+        for (i = 1; i <= 21; i++)
+                out[i] = g0[i] + (((int)g1[i] - (int)g0[i]) * rem) / 255;
+
+        for (i = 22; i <= 26; i += 2) {
+                int v0 = ((int)g0[i] << 8) | g0[i + 1];
+                int v1 = ((int)g1[i] << 8) | g1[i + 1];
+                int v = v0 + ((v1 - v0) * rem) / 255;
+                out[i] = (v >> 8) & 0xFF;
+                out[i + 1] = v & 0xFF;
+        }
+}
 
 static int update_brightness(int brightness)
 {
-	int backlightlevel;
-	struct mipi_dsim_device *dsim;
-	dsim = dsim_base;
-	backlightlevel = get_backlight_level(brightness);
-	// First we activate the test mode for the LCD, then we send the command
-	if (s5p_mipi_dsi_wr_data(dsim, MIPI_DSI_DCS_LONG_WRITE,	TEST_KEY_ON_2, ARRAY_SIZE(TEST_KEY_ON_2)) == -1) 
-			dev_err(dsim->dev, "fail to send panel_condition_set command.\n");
-	if (SavedBrightness==10 && brightness>10)
-		{
-		SavedBrightness=brightness;
-		s6e63j0x03_alpm_control(dsim,0);
-		}
-	else
-		SavedBrightness=brightness; 
-	switch (backlightlevel)	{
-		case 0 ... 51:
-		if (s5p_mipi_dsi_wr_data(dsim, MIPI_DSI_DCS_LONG_WRITE,	GAMMA_30, ARRAY_SIZE(GAMMA_30)) == -1)
-					dev_err(dsim->dev, "fail to send panel_condition_set command.\n");
-		break;
-		case 52 ... 103:
-		if (s5p_mipi_dsi_wr_data(dsim, MIPI_DSI_DCS_LONG_WRITE,	GAMMA_60, ARRAY_SIZE(GAMMA_60)) == -1)
-					dev_err(dsim->dev, "fail to send panel_condition_set command.\n");
-		break;
-		case 104 ... 155:
-		if (s5p_mipi_dsi_wr_data(dsim, MIPI_DSI_DCS_LONG_WRITE,	GAMMA_120, ARRAY_SIZE(GAMMA_120)) == -1)
-					dev_err(dsim->dev, "fail to send panel_condition_set command.\n");
-		break;
-		case 156 ... 207:
-		if (s5p_mipi_dsi_wr_data(dsim, MIPI_DSI_DCS_LONG_WRITE,	GAMMA_200, ARRAY_SIZE(GAMMA_200)) == -1)
-					dev_err(dsim->dev, "fail to send panel_condition_set command.\n");
-		break;
-		case 208 ... 255:
-		if (s5p_mipi_dsi_wr_data(dsim, MIPI_DSI_DCS_LONG_WRITE,	GAMMA_300, ARRAY_SIZE(GAMMA_300)) == -1)
-					dev_err(dsim->dev, "fail to send panel_condition_set command.\n");		
-		break;
-	} // switch close
-	if (s5p_mipi_dsi_wr_data(dsim, MIPI_DSI_DCS_LONG_WRITE, TEST_KEY_OFF_2, ARRAY_SIZE(TEST_KEY_OFF_2)) == -1)
-					dev_err(dsim->dev, "fail to send panel_condition_set command.\n");
-	return 1;
+        unsigned char gamma_cmd[ARRAY_SIZE(GAMMA_300)];
+        struct mipi_dsim_device *dsim = dsim_base;
+
+        if (!dsim)
+                return 0;
+
+        if (s5p_mipi_dsi_wr_data(dsim, MIPI_DSI_DCS_LONG_WRITE, TEST_KEY_ON_2, ARRAY_SIZE(TEST_KEY_ON_2)) == -1)
+                dev_err(dsim->dev, "fail to send panel_condition_set command.\n");
+
+        if (SavedBrightness == 10 && brightness > 10) {
+                SavedBrightness = brightness;
+                s6e63j0x03_alpm_control(dsim, 0);
+        } else {
+                SavedBrightness = brightness;
+        }
+
+        build_interpolated_gamma(brightness, gamma_cmd);
+
+        if (s5p_mipi_dsi_wr_data(dsim, MIPI_DSI_DCS_LONG_WRITE, gamma_cmd, ARRAY_SIZE(gamma_cmd)) == -1)
+                dev_err(dsim->dev, "fail to send panel_condition_set command.\n");
+
+        if (s5p_mipi_dsi_wr_data(dsim, MIPI_DSI_DCS_LONG_WRITE, TEST_KEY_OFF_2, ARRAY_SIZE(TEST_KEY_OFF_2)) == -1)
+                dev_err(dsim->dev, "fail to send panel_condition_set command.\n");
+
+        return 1;
 }
 
 static int s6e63j0x03_set_brightness(struct backlight_device *bd)

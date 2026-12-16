@@ -455,6 +455,10 @@ int wl_android_wifi_on(struct net_device *dev)
 			if (dhd_dev_init_ioctl(dev) < 0)
 				ret = -EFAULT;
 		}
+		if (ret) {
+			dhd_customer_gpio_wlan_ctrl(WLAN_RESET_OFF);
+			goto exit;
+		}
 #if defined(PROP_TXSTATUS) && !defined(PROP_TXSTATUS_VSDB) && defined(BCMLXSDMMC)
 		dhd_wlfc_init(bcmsdh_get_drvdata());
 #endif

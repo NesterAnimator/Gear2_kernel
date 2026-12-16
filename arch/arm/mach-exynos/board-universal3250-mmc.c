@@ -156,7 +156,7 @@ static struct dw_mci_board universal3250_dwmci0_pdata __initdata = {
 	.control_power		= exynos_dw_mci_control_power,
 };
 
-#ifdef CONFIG_BCMDHD
+#if defined(CONFIG_BCMDHD) || defined(CONFIG_BCMDHD_MODULE)
 static int exynos_dwmci1_get_bus_wd(u32 slot_id)
 {
 	return 4;
@@ -166,7 +166,7 @@ static void exynos_dwmci1_cfg_gpio(int width)
 {
 	unsigned int gpio;
 
-	for (gpio = EXYNOS3_GPK1(0); gpio < EXYNOS3_GPK1(3); gpio++) {
+	for (gpio = EXYNOS3_GPK1(0); gpio <= EXYNOS3_GPK1(1); gpio++) {
 		s3c_gpio_cfgpin(gpio, S3C_GPIO_SFN(2));
 		if (gpio == EXYNOS3_GPK1(0))
 			s3c_gpio_setpull(gpio, S3C_GPIO_PULL_NONE);
@@ -195,25 +195,59 @@ static void exynos_dwmci1_cfg_gpio(int width)
 	}
 }
 
+static void (*wlan_notify_func)(struct platform_device *dev, int state);
+static DEFINE_MUTEX(wlan_mutex_lock);
+
 static int ext_cd_init_wlan(
 	void (*notify_func)(struct platform_device *dev, int state))
 {
+	mutex_lock(&wlan_mutex_lock);
+	WARN_ON(wlan_notify_func);
+	wlan_notify_func = notify_func;
+	mutex_unlock(&wlan_mutex_lock);
+
 	return 0;
 }
 
 static int ext_cd_cleanup_wlan(
 	void (*notify_func)(struct platform_device *dev, int state))
 {
+	mutex_lock(&wlan_mutex_lock);
+	wlan_notify_func = NULL;
+	mutex_unlock(&wlan_mutex_lock);
+
 	return 0;
 }
+
+void mmc_force_presence_change(struct platform_device *pdev, int val)
+{
+	void (*notify_func)(struct platform_device *, int state) = NULL;
+
+	mutex_lock(&wlan_mutex_lock);
+
+	if (pdev == &exynos4_device_dwmci1) {
+		pr_info("%s: called for exynos4_device_dwmci1 (%d)\n",
+			__func__, val);
+		notify_func = wlan_notify_func;
+	} else {
+		pr_err("%s: called for unknown device\n", __func__);
+	}
+
+	if (notify_func)
+		notify_func(pdev, val);
+	else
+		pr_err("%s: called with no notifier registered\n", __func__);
+
+	mutex_unlock(&wlan_mutex_lock);
+}
+EXPORT_SYMBOL_GPL(mmc_force_presence_change);
 
 static struct dw_mci_board universal3250_dwmci1_pdata __initdata = {
 	.num_slots		= 1,
 	.ch_num			= 1,
 	.quirks			= DW_MCI_QUIRK_HIGHSPEED,
-	.bus_hz			= 400 * 1000 * 1000 /2,
-	.caps			= MMC_CAP_UHS_SDR104 |
-				  MMC_CAP_SD_HIGHSPEED | MMC_CAP_4_BIT_DATA,
+	.bus_hz			= 400 * 1000 * 1000 / 2,
+	.caps			= MMC_CAP_SD_HIGHSPEED | MMC_CAP_4_BIT_DATA,
 	.caps2			= MMC_CAP2_BROKEN_VOLTAGE,
 	.pm_caps		= MMC_PM_KEEP_POWER | MMC_PM_IGNORE_PM_NOTIFY,
 	.fifo_depth		= 0x100,
@@ -221,13 +255,14 @@ static struct dw_mci_board universal3250_dwmci1_pdata __initdata = {
 	.only_once_tune		= true,
 	.hclk_name		= "dwmci",
 	.cclk_name		= "sclk_dwmci",
+	.cclk_name2		= "dout_sclk_mmc1",
 	.cfg_gpio		= exynos_dwmci1_cfg_gpio,
 	.get_bus_wd		= exynos_dwmci1_get_bus_wd,
 	.ext_cd_init		= ext_cd_init_wlan,
 	.ext_cd_cleanup		= ext_cd_cleanup_wlan,
 	.cd_type		= DW_MCI_CD_EXTERNAL,
-	.sdr_timing		= 0x01040000,
-	.ddr_timing		= 0x01020000,
+	.sdr_timing		= 0x03020001,
+	.ddr_timing		= 0x03040002,
 	.clk_drv		= 0x3,
 	.clk_tbl		= exynos_dwmci_clk_rates_for_mpll_pre_div,
 };
@@ -235,7 +270,7 @@ static struct dw_mci_board universal3250_dwmci1_pdata __initdata = {
 
 static struct platform_device *universal3250_mmc_devices[] __initdata = {
 	&exynos4_device_dwmci0,
-#ifdef CONFIG_BCMDHD
+#if defined(CONFIG_BCMDHD) || defined(CONFIG_BCMDHD_MODULE)
 	&exynos4_device_dwmci1,
 #endif
 };
@@ -243,7 +278,7 @@ static struct platform_device *universal3250_mmc_devices[] __initdata = {
 void __init exynos3_universal3250_mmc_init(void)
 {
 	exynos_dwmci_set_platdata(&universal3250_dwmci0_pdata, 0);
-#ifdef CONFIG_BCMDHD
+#if defined(CONFIG_BCMDHD) || defined(CONFIG_BCMDHD_MODULE)
 	exynos_dwmci_set_platdata(&universal3250_dwmci1_pdata, 1);
 #endif
 	platform_add_devices(universal3250_mmc_devices,

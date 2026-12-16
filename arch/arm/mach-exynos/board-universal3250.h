@@ -37,4 +37,8 @@ void exynos3_b2_thermistor_init(void);
 void exynos3_universal3250_gpio_init(void);
 void exynos3_universal3250_vibrator_init(void);
 void config_init_gpio_tables(void);
+#ifdef CONFIG_WIFI_CONTROL_FUNC
+int brcm_wlan_init(void);
+extern void mmc_force_presence_change(struct platform_device *pdev, int val);
+#endif
 #endif

@@ -873,6 +873,8 @@ sdioh_request_byte(sdioh_info_t *sd, uint rw, uint func, uint regaddr, uint8 *by
 	}
 
 	if (err_ret) {
+		printk(KERN_ERR "sdio_err_dbg: rw=%d func=%d addr=0x%05x byte=0x%02x err_ret=%d\n",
+		       rw, func, regaddr, *byte, err_ret);
 		if ((regaddr == 0x1001F) && (err_ret == -110)) {
 		} else {
 			sd_err(("bcmsdh_sdmmc: Failed to %s byte F%d:@0x%05x=%02x, Err: %d\n",

@@ -1000,7 +1000,7 @@ dhdsdio_clk_devsleep_iovar(dhd_bus_t *bus, bool on)
 
 		if (err != 0) {
 			DHD_ERROR(("ERROR: kso set failed retry: %d\n", retry));
-			err = 0; /* continue anyway */
+			/* err = 0; continue anyway */ 
 		}
 #endif /* !USE_CMD14 */
 
@@ -2942,7 +2942,8 @@ dhd_serialconsole(dhd_bus_t *bus, bool set, bool enable, int *bcmerror)
 		uart_enab = CC_PLL_CHIPCTRL_SERIAL_ENAB;
 	}
 	else if (bus->sih->chip == BCM4334_CHIP_ID ||
-		bus->sih->chip == BCM43341_CHIP_ID) {
+		bus->sih->chip == BCM43341_CHIP_ID ||
+		bus->sih->chip == BCM43342_CHIP_ID) {
 		if (enable) {
 			/* Moved to PMU chipcontrol 1 from 4330 */
 			int_val &= ~gpio_sel;
@@ -7254,6 +7255,13 @@ dhdsdio_download_nvram(struct dhd_bus *bus)
 
 	if (nvram_file_exists) {
 		image = dhd_os_open_image(pnv_path);
+#ifdef CONFIG_BCMDHD_NVRAM_PATH
+		if (image == NULL && strcmp(pnv_path, CONFIG_BCMDHD_NVRAM_PATH) != 0) {
+			DHD_ERROR(("%s: failed to open %s, fallback to %s\n",
+				__FUNCTION__, pnv_path, CONFIG_BCMDHD_NVRAM_PATH));
+			image = dhd_os_open_image(CONFIG_BCMDHD_NVRAM_PATH);
+		}
+#endif
 		if (image == NULL)
 			goto err;
 	}
@@ -7331,7 +7339,15 @@ _dhdsdio_download_firmware(struct dhd_bus *bus)
 
 	/* External image takes precedence if specified */
 	if ((bus->fw_path != NULL) && (bus->fw_path[0] != '\0')) {
-		if (dhdsdio_download_code_file(bus, bus->fw_path)) {
+		int fw_err = dhdsdio_download_code_file(bus, bus->fw_path);
+#ifdef CONFIG_BCMDHD_FW_PATH
+		if (fw_err && strcmp(bus->fw_path, CONFIG_BCMDHD_FW_PATH) != 0) {
+			DHD_ERROR(("%s: failed to download %s, fallback to %s\n",
+				__FUNCTION__, bus->fw_path, CONFIG_BCMDHD_FW_PATH));
+			fw_err = dhdsdio_download_code_file(bus, CONFIG_BCMDHD_FW_PATH);
+		}
+#endif
+		if (fw_err) {
 			DHD_ERROR(("%s: dongle image file download failed\n", __FUNCTION__));
 #ifdef BCMEMBEDIMAGE
 			embed = TRUE;

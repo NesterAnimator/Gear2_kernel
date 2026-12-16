@@ -781,6 +781,7 @@ static int __init parse_tag_cmdline(const struct tag *tag)
 			strlcpy(default_command_line, console_settings, COMMAND_LINE_SIZE);
 			strlcat(default_command_line, normalboot, COMMAND_LINE_SIZE);
 			strlcat(default_command_line, fsoptions, COMMAND_LINE_SIZE);
+			strlcat(default_command_line, "androidboot.mode=charger ", COMMAND_LINE_SIZE);
 			strlcat(default_command_line, sec_options, COMMAND_LINE_SIZE);
 			strlcat(default_command_line, cmdline_end, COMMAND_LINE_SIZE);
 		}
